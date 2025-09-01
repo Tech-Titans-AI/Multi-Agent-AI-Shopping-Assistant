@@ -8,21 +8,21 @@ import banner3 from '@/assets/banner3.jpg';
 const banners = [
   {
     id: 1,
-    image: banner1,
+    image: "https://i0.wp.com/onlinekade.lk/wp-content/uploads/2560-x-768-5.webp?fit=2560%2C768&ssl=1",
     title: "Mega Sale",
     subtitle: "Up to 50% off on Electronics",
     cta: "Shop Now"
   },
   {
     id: 2,
-    image: banner2,
+    image: "https://i0.wp.com/onlinekade.lk/wp-content/uploads/COD-Web.webp?fit=2560%2C768&ssl=1",
     title: "New Arrivals",
     subtitle: "Latest Tech Gadgets",
     cta: "Explore"
   },
   {
     id: 3,
-    image: banner3,
+    image: "https://i0.wp.com/onlinekade.lk/wp-content/uploads/04-Toys.webp?fit=1400%2C500&ssl=1",
     title: "Smart Kitchen",
     subtitle: "30% off on Kitchen Appliances",
     cta: "Shop Kitchen"

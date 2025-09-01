@@ -34,3 +34,15 @@
 2025-09-01 06:05:00,492 - scraper - INFO - Parsed 12 valid items from LLM response
 2025-09-01 06:05:00,502 - scraper - INFO - MongoDB update: 12 inserted, 0 matched, 0 modified
 2025-09-01 06:05:00,504 - scraper - INFO - Scraping completed: 12 items in 7.28s
+2025-09-01 21:27:39,195 - scraper - INFO - Initialized GlowmarkScraper
+2025-09-01 21:27:39,201 - scraper - INFO - Initialized KaprukaScraper
+2025-09-01 21:27:39,206 - scraper - INFO - Initialized OnlineKadeScraper
+2025-09-01 21:27:39,212 - scraper - INFO - Initialized GlowmarkScraper
+2025-09-01 21:27:39,215 - scraper - INFO - Initialized KaprukaScraper
+2025-09-01 21:27:39,221 - scraper - INFO - Initialized OnlineKadeScraper
+2025-09-01 21:27:54,521 - scraper - INFO - Initialized GlowmarkScraper
+2025-09-01 21:27:54,526 - scraper - INFO - Initialized KaprukaScraper
+2025-09-01 21:27:54,530 - scraper - INFO - Initialized OnlineKadeScraper
+2025-09-01 21:27:54,539 - scraper - INFO - Initialized GlowmarkScraper
+2025-09-01 21:27:54,544 - scraper - INFO - Initialized KaprukaScraper
+2025-09-01 21:27:54,549 - scraper - INFO - Initialized OnlineKadeScraper
