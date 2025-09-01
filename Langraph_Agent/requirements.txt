@@ -2,3 +2,6 @@ langgraph
 langchain
 langchain-groq
 pulp
+numpy
+networkx
+pyvis

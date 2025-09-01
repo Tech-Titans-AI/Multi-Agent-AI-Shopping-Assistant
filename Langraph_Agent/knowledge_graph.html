@@ -1,0 +1,164 @@
+<html>
+    <head>
+        <meta charset="utf-8">
+        
+            <script src="lib/bindings/utils.js"></script>
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/dist/dist/vis-network.min.css" integrity="sha512-WgxfT5LWjfszlPHXRmBWHkV2eceiWTOBvrKCNbdgDYTHrT2AeLCGbF4sZlZw3UMN3WtL0tGUoIAKsu8mllg/XA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/dist/vis-network.min.js" integrity="sha512-LnvoEWDFrqGHlHmDD2101OrLcbsfkrzoSpvtSQtxK3RMnRV0eOkhhBN2dXHKRrUU8p2DGRTk35n4O8nWSVe1mQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+            
+        
+<center>
+<h1></h1>
+</center>
+
+<!-- <link rel="stylesheet" href="../node_modules/vis/dist/vis.min.css" type="text/css" />
+<script type="text/javascript" src="../node_modules/vis/dist/vis.js"> </script>-->
+        <link
+          href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-beta3/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          integrity="sha384-eOJMYsd53ii+scO/bJGFsiCZc+5NDVN2yr8+0RDqr0Ql0h+rP48ckxlpbzKgwra6"
+          crossorigin="anonymous"
+        />
+        <script
+          src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-beta3/dist/js/bootstrap.bundle.min.js"
+          integrity="sha384-JEW9xMcG8R+pH31jmWH6WWP0WintQrMb4s7ZOdauHnUtxwoG2vI5DkLtS3qm9Ekf"
+          crossorigin="anonymous"
+        ></script>
+
+
+        <center>
+          <h1></h1>
+        </center>
+        <style type="text/css">
+
+             #mynetwork {
+                 width: 100%;
+                 height: 600px;
+                 background-color: #ffffff;
+                 border: 1px solid lightgray;
+                 position: relative;
+                 float: left;
+             }
+
+             
+
+             
+
+             
+        </style>
+    </head>
+
+
+    <body>
+        <div class="card" style="width: 100%">
+            
+            
+            <div id="mynetwork" class="card-body"></div>
+        </div>
+
+        
+        
+
+        <script type="text/javascript">
+
+              // initialize global variables.
+              var edges;
+              var nodes;
+              var allNodes;
+              var allEdges;
+              var nodeColors;
+              var originalNodes;
+              var network;
+              var container;
+              var options, data;
+              var filter = {
+                  item : '',
+                  property : '',
+                  value : []
+              };
+
+              
+
+              
+
+              // This method is responsible for drawing the graph, returns the drawn network
+              function drawGraph() {
+                  var container = document.getElementById('mynetwork');
+
+                  
+
+                  // parsing and collecting nodes and edges from the python
+                  nodes = new vis.DataSet([{"color": "lightblue", "id": "rice", "label": "Rice", "shape": "dot", "size": 15, "title": "{\u0027label\u0027: \u0027Rice\u0027, \u0027category\u0027: \u0027staple_food\u0027, \u0027type\u0027: \u0027grain\u0027, \u0027cooking_time\u0027: \u002715-20min\u0027}"}, {"color": "lightgreen", "id": "samba_rice", "label": "Samba Rice", "shape": "dot", "size": 15, "title": "{\u0027label\u0027: \u0027Samba Rice\u0027, \u0027category\u0027: \u0027rice_variety\u0027, \u0027type\u0027: \u0027long_grain\u0027, \u0027origin\u0027: \u0027Sri Lanka\u0027}"}, {"color": "lightgreen", "id": "nadu_rice", "label": "Nadu Rice", "shape": "dot", "size": 15, "title": "{\u0027label\u0027: \u0027Nadu Rice\u0027, \u0027category\u0027: \u0027rice_variety\u0027, \u0027type\u0027: \u0027medium_grain\u0027, \u0027origin\u0027: \u0027Sri Lanka\u0027}"}, {"color": "lightgreen", "id": "basmati_rice", "label": "Basmati Rice", "shape": "dot", "size": 15, "title": "{\u0027label\u0027: \u0027Basmati Rice\u0027, \u0027category\u0027: \u0027rice_variety\u0027, \u0027type\u0027: \u0027aromatic\u0027, \u0027origin\u0027: \u0027India\u0027}"}, {"color": "lightblue", "id": "dairy", "label": "Dairy", "shape": "dot", "size": 15, "title": "{\u0027label\u0027: \u0027Dairy\u0027, \u0027category\u0027: \u0027food_category\u0027, \u0027perishable\u0027: True}"}, {"color": "lightblue", "id": "milk", "label": "Milk", "shape": "dot", "size": 20, "title": "{\u0027label\u0027: \u0027Milk\u0027, \u0027category\u0027: \u0027dairy_product\u0027, \u0027fat_content\u0027: \u0027variable\u0027, \u0027shelf_life\u0027: \u00273-5 days\u0027}"}, {"color": "lightblue", "id": "cheese", "label": "Cheese", "shape": "dot", "size": 20, "title": "{\u0027label\u0027: \u0027Cheese\u0027, \u0027category\u0027: \u0027dairy_product\u0027, \u0027aged\u0027: True, \u0027shelf_life\u0027: \u0027weeks\u0027}"}, {"color": "lightblue", "id": "yogurt", "label": "Yogurt", "shape": "dot", "size": 20, "title": "{\u0027label\u0027: \u0027Yogurt\u0027, \u0027category\u0027: \u0027dairy_product\u0027, \u0027probiotic\u0027: True, \u0027shelf_life\u0027: \u00271-2 weeks\u0027}"}, {"color": "lightblue", "id": "milo_400g", "label": "Milo 400g", "shape": "dot", "size": 20, "title": "{\u0027label\u0027: \u0027Milo 400g\u0027, \u0027category\u0027: \u0027beverage_product\u0027, \u0027brand\u0027: \u0027Milo\u0027, \u0027package_size\u0027: \u0027400g\u0027}"}, {"color": "lightblue", "id": "nestomalt_400g", "label": "Nestomalt 400g", "shape": "dot", "size": 20, "title": "{\u0027label\u0027: \u0027Nestomalt 400g\u0027, \u0027category\u0027: \u0027beverage_product\u0027, \u0027brand\u0027: \u0027Nestomalt\u0027, \u0027package_size\u0027: \u0027400g\u0027}"}, {"color": "lightblue", "id": "milo_200g", "label": "Milo 200g", "shape": "dot", "size": 20, "title": "{\u0027label\u0027: \u0027Milo 200g\u0027, \u0027category\u0027: \u0027beverage_product\u0027, \u0027brand\u0027: \u0027Milo\u0027, \u0027package_size\u0027: \u0027200g\u0027}"}, {"color": "lightblue", "id": "tea", "label": "Tea", "shape": "dot", "size": 15, "title": "{\u0027label\u0027: \u0027Tea\u0027, \u0027category\u0027: \u0027beverage\u0027, \u0027caffeine\u0027: True, \u0027hot_drink\u0027: True}"}, {"color": "lightblue", "id": "black_tea", "label": "Black Tea", "shape": "dot", "size": 15, "title": "{\u0027label\u0027: \u0027Black Tea\u0027, \u0027category\u0027: \u0027tea_variety\u0027, \u0027oxidation\u0027: \u0027full\u0027, \u0027strength\u0027: \u0027strong\u0027}"}, {"color": "lightblue", "id": "green_tea", "label": "Green Tea", "shape": "dot", "size": 15, "title": "{\u0027label\u0027: \u0027Green Tea\u0027, \u0027category\u0027: \u0027tea_variety\u0027, \u0027oxidation\u0027: \u0027minimal\u0027, \u0027antioxidants\u0027: \u0027high\u0027}"}, {"color": "lightblue", "id": "herbal_tea", "label": "Herbal Tea", "shape": "dot", "size": 15, "title": "{\u0027label\u0027: \u0027Herbal Tea\u0027, \u0027category\u0027: \u0027tea_variety\u0027, \u0027caffeine\u0027: False, \u0027medicinal\u0027: True}"}]);
+                  edges = new vis.DataSet([{"arrows": "to", "from": "samba_rice", "label": "is_type_of", "to": "rice"}, {"arrows": "to", "from": "nadu_rice", "label": "is_type_of", "to": "rice"}, {"arrows": "to", "from": "basmati_rice", "label": "is_type_of", "to": "rice"}, {"arrows": "to", "from": "milk", "label": "belongs_to", "to": "dairy"}, {"arrows": "to", "from": "cheese", "label": "belongs_to", "to": "dairy"}, {"arrows": "to", "from": "cheese", "label": "made_from", "to": "milk"}, {"arrows": "to", "from": "yogurt", "label": "belongs_to", "to": "dairy"}, {"arrows": "to", "from": "yogurt", "label": "made_from", "to": "milk"}, {"arrows": "to", "from": "milo_400g", "label": "substitute_brand", "to": "nestomalt_400g"}, {"arrows": "to", "from": "milo_400g", "label": "substitute_package", "to": "milo_200g"}, {"arrows": "to", "from": "nestomalt_400g", "label": "substitute_brand", "to": "milo_400g"}, {"arrows": "to", "from": "black_tea", "label": "is_type_of", "to": "tea"}, {"arrows": "to", "from": "green_tea", "label": "is_type_of", "to": "tea"}, {"arrows": "to", "from": "herbal_tea", "label": "is_type_of", "to": "tea"}]);
+
+                  nodeColors = {};
+                  allNodes = nodes.get({ returnType: "Object" });
+                  for (nodeId in allNodes) {
+                    nodeColors[nodeId] = allNodes[nodeId].color;
+                  }
+                  allEdges = edges.get({ returnType: "Object" });
+                  // adding nodes and edges to the graph
+                  data = {nodes: nodes, edges: edges};
+
+                  var options = {
+    "configure": {
+        "enabled": false
+    },
+    "edges": {
+        "color": {
+            "inherit": true
+        },
+        "smooth": {
+            "enabled": true,
+            "type": "dynamic"
+        }
+    },
+    "interaction": {
+        "dragNodes": true,
+        "hideEdgesOnDrag": false,
+        "hideNodesOnDrag": false
+    },
+    "physics": {
+        "enabled": true,
+        "forceAtlas2Based": {
+            "avoidOverlap": 0,
+            "centralGravity": 0.01,
+            "damping": 0.4,
+            "gravitationalConstant": -50,
+            "springConstant": 0.08,
+            "springLength": 100
+        },
+        "solver": "forceAtlas2Based",
+        "stabilization": {
+            "enabled": true,
+            "fit": true,
+            "iterations": 1000,
+            "onlyDynamicEdges": false,
+            "updateInterval": 50
+        }
+    }
+};
+
+                  
+
+
+                  
+
+                  network = new vis.Network(container, data, options);
+
+                  
+
+                  
+
+                  
+
+
+                  
+
+                  return network;
+
+              }
+              drawGraph();
+        </script>
+    </body>
+</html>
