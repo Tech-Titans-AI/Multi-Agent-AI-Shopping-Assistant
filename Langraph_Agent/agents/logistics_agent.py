@@ -375,8 +375,23 @@ def filter_items_by_distance(user_location: Dict[str, Any], personalized_data: D
         items_with_distance = []
         
         for item in items:
-            # Get item's store/brand
-            brand = item.get('collection', item.get('website', 'unknown'))
+            # Get item's store/brand - normalize to lowercase for matching
+            brand_raw = item.get('collection', item.get('website', 'unknown'))
+            
+            # Normalize brand name for matching
+            # Map display names to internal brand names
+            brand_mapping = {
+                "Glowmark": "glowmark",
+                "glowmark.lk": "glowmark",
+                "Kapruka": "kapruka",
+                "kapruka.com": "kapruka",
+                "Lassana Flora": "lassanaflora",
+                "lassanaflora.com": "lassanaflora",
+                "OnlineKade": "onlinekade",
+                "onlinekade.lk": "onlinekade"
+            }
+            
+            brand = brand_mapping.get(brand_raw, brand_raw.lower() if brand_raw else 'unknown')
             
             # Find nearest store for this brand
             nearest_distance = float('inf')
@@ -388,6 +403,11 @@ def filter_items_by_distance(user_location: Dict[str, Any], personalized_data: D
                     if distance < nearest_distance:
                         nearest_distance = distance
                         nearest_store = store
+            
+            # If no store found for brand, use a reasonable default distance (within threshold)
+            if nearest_store is None:
+                print(f"[TOOL] Warning: No store location found for brand '{brand_raw}' (normalized: '{brand}'), using default proximity")
+                nearest_distance = max_distance_km * 0.5  # Assume mid-range distance
             
             # Add distance info to item
             item_with_distance = item.copy()

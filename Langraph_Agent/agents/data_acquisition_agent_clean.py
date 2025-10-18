@@ -29,12 +29,18 @@ class MongoDBTextSearcher:
     def __init__(self):
         self.client = None
         self.db = None
-        self.collections = ["Glowmark", "Kapruka", "Lassana_Flora", "OnlineKade"]
-        self.collection_mapping = {
-            "Glowmark": "glowmark.lk",
-            "Kapruka": "kapruka.com", 
-            "Lassana_Flora": "lassanaflora.com",
-            "OnlineKade": "onlinekade.lk"
+        
+        # Get configuration from environment variables
+        self.mongodb_uri = os.getenv("MONGODB_URI", "mongodb+srv://yasiru:5SRV9GAYvwUcQZMK@ecommerce.guntsuc.mongodb.net/")
+        self.mongodb_database = os.getenv("MONGODB_DATABASE", "catalogue_db")
+        self.collection_name = os.getenv("MONGODB_COLLECTION", "catalogue")  # Single collection for all stores
+        
+        # Map shop field values to display names
+        self.shop_mapping = {
+            "glomark.lk": "Glowmark",
+            "kapruka.com": "Kapruka",
+            "lassanaflora.com": "Lassana Flora",
+            "onlinekade.lk": "OnlineKade"
         }
         
         if MONGODB_AVAILABLE:
@@ -45,19 +51,19 @@ class MongoDBTextSearcher:
     def _initialize(self):
         """Initialize MongoDB connection"""
         try:
-            print("[MONGODB] Connecting to MongoDB...")
-            self.client = MongoClient("mongodb+srv://yasirunipunbasnayake2_db_user:hFIS1XVxBmbaC5Ro@techtitans0.c5azljc.mongodb.net/", serverSelectionTimeoutMS=5000)
+            print(f"[MONGODB] Connecting to MongoDB database: {self.mongodb_database}...")
+            self.client = MongoClient(self.mongodb_uri, serverSelectionTimeoutMS=5000)
             # Test connection
             self.client.server_info()
-            self.db = self.client["ecommerce_db"]
-            print("[MONGODB] Connected successfully")
+            self.db = self.client[self.mongodb_database]
+            print(f"[MONGODB] Connected successfully to collection: {self.collection_name}")
         except Exception as e:
             print(f"[MONGODB] Connection failed: {e}")
             self.client = None
             self.db = None
     
     def search(self, query: str, top_k: int = 10) -> List[Dict]:
-        """Search products using text matching"""
+        """Search products using text matching across all stores in unified collection"""
         if self.db is None:
             print(f"[MONGODB] Database unavailable for query: {query}")
             return []
@@ -66,54 +72,59 @@ class MongoDBTextSearcher:
             results = []
             query_words = query.lower().split()
             
-            for collection_name in self.collections:
-                try:
-                    collection = self.db[collection_name]
+            try:
+                collection = self.db[self.collection_name]
+                
+                # Create regex pattern for each word
+                search_conditions = []
+                for word in query_words:
+                    word_pattern = {"$regex": re.escape(word), "$options": "i"}
+                    search_conditions.append({
+                        "$or": [
+                            {"title": word_pattern},
+                            {"name": word_pattern},
+                            {"description": word_pattern},
+                            {"category": word_pattern}
+                        ]
+                    })
+                
+                # Combine conditions with AND
+                if search_conditions:
+                    if len(search_conditions) == 1:
+                        query_filter = search_conditions[0]
+                    else:
+                        query_filter = {"$and": search_conditions}
                     
-                    # Create regex pattern for each word
-                    search_conditions = []
-                    for word in query_words:
-                        word_pattern = {"$regex": re.escape(word), "$options": "i"}
-                        search_conditions.append({
-                            "$or": [
-                                {"title": word_pattern},
-                                {"name": word_pattern},
-                                {"description": word_pattern},
-                                {"category": word_pattern}
-                            ]
-                        })
+                    # Execute search
+                    products = list(collection.find(query_filter, {"_id": 0}).limit(top_k * 2))  # Get more to ensure we have enough after filtering
                     
-                    # Combine conditions with AND
-                    if search_conditions:
-                        if len(search_conditions) == 1:
-                            query_filter = search_conditions[0]
-                        else:
-                            query_filter = {"$and": search_conditions}
+                    for product in products:
+                        # Calculate text similarity score
+                        similarity_score = self._calculate_similarity(query, product)
                         
-                        # Execute search
-                        products = list(collection.find(query_filter, {"_id": 0}).limit(top_k))
+                        # Get shop name from product
+                        shop = product.get('shop', product.get('website', 'unknown'))
+                        website_display = self.shop_mapping.get(shop, shop)
                         
-                        for product in products:
-                            # Calculate text similarity score
-                            similarity_score = self._calculate_similarity(query, product)
-                            
-                            # Standardize product format
-                            standardized = {
-                                "title": product.get('title', product.get('name', 'Unknown')),
-                                "price_lkr": self._extract_price(product),
-                                "website": self.collection_mapping.get(collection_name, collection_name.lower()),
-                                "source_url": product.get('source_url', product.get('url', '')),
-                                "collection": collection_name.lower(),
-                                "similarity_score": similarity_score,
-                                "kg_enhanced": False,
-                                "original_query": query,
-                                "search_type": "text_mongodb"
-                            }
-                            results.append(standardized)
-                            
-                except Exception as e:
-                    print(f"[MONGODB] Error searching {collection_name}: {e}")
-                    continue
+                        # Standardize product format
+                        standardized = {
+                            "title": product.get('title', product.get('name', 'Unknown')),
+                            "price_lkr": self._extract_price(product),
+                            "website": website_display,
+                            "shop": shop,  # Original shop identifier
+                            "source_url": product.get('source_url', product.get('url', '')),
+                            "collection": self.collection_name,
+                            "similarity_score": similarity_score,
+                            "kg_enhanced": False,
+                            "original_query": query,
+                            "search_type": "text_mongodb",
+                            "image_url": product.get('image_url', ''),
+                            "currency": product.get('currency', 'LKR')
+                        }
+                        results.append(standardized)
+                        
+            except Exception as e:
+                print(f"[MONGODB] Error searching {self.collection_name}: {e}")
             
             # Sort by similarity score and limit results
             results.sort(key=lambda x: x['similarity_score'], reverse=True)

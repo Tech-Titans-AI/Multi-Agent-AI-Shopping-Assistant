@@ -12,14 +12,14 @@ try:
     print("✅ PyMongo imported successfully")
     
     # Try to connect
-    client = MongoClient("mongodb+srv://yasirunipunbasnayake2_db_user:hFIS1XVxBmbaC5Ro@techtitans0.c5azljc.mongodb.net/", serverSelectionTimeoutMS=5000)
+    client = MongoClient("mongodb+srv://yasiru:5SRV9GAYvwUcQZMK@ecommerce.guntsuc.mongodb.net/", serverSelectionTimeoutMS=5000)
     
     # Test connection
     server_info = client.server_info()
     print(f"✅ MongoDB connected: {server_info['version']}")
     
     # Test database access
-    db = client["ecommerce_db"]
+    db = client["catalogue_db"]
     collections = db.list_collection_names()
     print(f"✅ Database accessed. Collections: {collections}")
     

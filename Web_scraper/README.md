@@ -5,6 +5,7 @@ A sophisticated web scraping system with semantic search capabilities and automa
 ## 🌟 Features
 
 ### Core Functionality
+
 - **Multi-site Scraping**: Concurrent scraping across multiple e-commerce platforms
 - **AI-Powered Search**: FAISS-based semantic similarity search using sentence transformers
 - **Intelligent Retrieval**: Combines fresh scraping with similarity search for optimal results
@@ -12,11 +13,13 @@ A sophisticated web scraping system with semantic search capabilities and automa
 - **Automated Processing**: Background executor that cycles through saved queries
 
 ### Supported Platforms
+
 - Glowmark.lk
-- Kapruka.com  
+- Kapruka.com
 - OnlineKade.lk
 
 ### Technical Stack
+
 - **Web Framework**: Flask with CORS support
 - **Database**: MongoDB for data storage
 - **AI/ML**: FAISS + sentence-transformers for semantic search
@@ -49,26 +52,31 @@ Web_scraper/
 ## 📋 Requirements
 
 ### System Requirements
+
 - Python 3.8+
 - MongoDB server
 - Internet connection for scraping and AI processing
 
 ### API Keys
+
 - Groq API key
 
 ## 🚀 Installation
 
 1. **Clone and navigate to the project**
+
    ```bash
    cd Item_scaper/refactored
    ```
 
 2. **Install dependencies**
+
    ```bash
    pip install -r requirements.txt
    ```
 
 3. **Configure environment**
+
    ```bash
    cp config/settings.py.example config/settings.py
    # Edit settings.py with your configuration
@@ -86,14 +94,14 @@ Edit `config/settings.py`:
 class Config:
     # Database configuration
     MONGODB_URI = "mongodb://localhost:27017"
-    DATABASE_NAME = "ecommerce_db"
-    
+    DATABASE_NAME = "catalogue_db"
+
     # API configuration
     GROQ_API_KEY = "your_groq_api_key_here"
-    
+
     # Search configuration
     SIMILARITY_THRESHOLD = 0.8  # For duplicate query detection
-    
+
     # Logging
     LOG_LEVEL = "INFO"
 ```
@@ -121,16 +129,19 @@ python start_query_executor.py
 #### Core Scraping Endpoints
 
 **Health Check**
+
 ```bash
 GET /health
 ```
 
 **Scrape Single Site**
+
 ```bash
 GET /scrape/glowmark?query=laptop
 ```
 
 **Scrape Multiple Sites**
+
 ```bash
 GET /scrape?query=smartphone&sites=glowmark,kapruka&parallel=true
 ```
@@ -138,16 +149,19 @@ GET /scrape?query=smartphone&sites=glowmark,kapruka&parallel=true
 #### Advanced Retrieval Endpoints
 
 **Intelligent Item Retrieval** (Recommended)
+
 ```bash
 GET /retrieve?query=gaming%20laptop&max_results=10&include_scraping=true&include_similarity=true
 ```
 
 **Similarity Search Only**
+
 ```bash
 GET /search?query=bluetooth%20headphones&top_k=10&min_similarity=0.3
 ```
 
 **Refresh Search Index**
+
 ```bash
 POST /search/refresh
 ```
@@ -155,16 +169,19 @@ POST /search/refresh
 #### Query Management Endpoints
 
 **Get Query Statistics**
+
 ```bash
 GET /query-stats
 ```
 
 **List Saved Queries**
+
 ```bash
 GET /queries?status=pending&limit=20
 ```
 
 **Update Query Status**
+
 ```bash
 PUT /query/<query_id>/status
 Content-Type: application/json
@@ -174,6 +191,7 @@ Content-Type: application/json
 ```
 
 **System Statistics**
+
 ```bash
 GET /stats
 ```
@@ -200,11 +218,13 @@ python cli.py refresh-index
 ## 🧪 Testing
 
 ### Run Comprehensive Tests
+
 ```bash
 python test_query_system.py
 ```
 
 ### Test Individual Components
+
 ```bash
 # Test migration (one-time)
 python test_migration.py
@@ -226,6 +246,7 @@ python -c "from retrieval import ItemRetriever; ir = ItemRetriever(); print('✅
 ### Query Similarity Checking
 
 The system uses sentence transformers to check if a new query is similar to existing ones:
+
 - Similarity threshold: 0.8 (configurable)
 - Model: "all-MiniLM-L6-v2"
 - Prevents near-duplicate queries from being saved
@@ -233,6 +254,7 @@ The system uses sentence transformers to check if a new query is similar to exis
 ### Automated Query Execution
 
 The query executor:
+
 - Processes queries in batches
 - Configurable execution interval
 - Graceful shutdown handling
@@ -241,21 +263,23 @@ The query executor:
 ## 📊 Data Structure
 
 ### Scraped Items
+
 ```json
 {
-    "title": "Gaming Laptop",
-    "price_lkr": 150000,
-    "currency": "LKR", 
-    "source": "fresh_scrape",
-    "website": "glowmark",
-    "collection": "glowmark_items",
-    "source_url": "https://...",
-    "item_id": "unique_id",
-    "timestamp": 1234567890
+  "title": "Gaming Laptop",
+  "price_lkr": 150000,
+  "currency": "LKR",
+  "source": "fresh_scrape",
+  "website": "glowmark",
+  "collection": "glowmark_items",
+  "source_url": "https://...",
+  "item_id": "unique_id",
+  "timestamp": 1234567890
 }
 ```
 
 ### Saved Queries
+
 ```json
 {
     "_id": "query_id",
@@ -273,16 +297,19 @@ The query executor:
 ## 🔍 Search Strategies
 
 ### 1. Fresh Scraping Only
+
 - Real-time data from websites
 - Slower but most current results
 - Use: `/scrape` endpoints
 
-### 2. Similarity Search Only  
+### 2. Similarity Search Only
+
 - Fast searches through existing data
 - Uses semantic understanding
 - Use: `/search` endpoint
 
 ### 3. Intelligent Retrieval (Recommended)
+
 - Combines both approaches
 - Balances speed and freshness
 - Intelligent result ranking and deduplication
@@ -301,6 +328,7 @@ The query executor:
 ### Common Issues
 
 **MongoDB Connection Error**
+
 ```bash
 # Check MongoDB is running
 systemctl status mongod  # Linux
@@ -308,6 +336,7 @@ brew services list | grep mongodb  # macOS
 ```
 
 **Import Errors**
+
 ```bash
 # Verify installation
 python -c "import sentence_transformers; print('✅ OK')"
@@ -315,12 +344,14 @@ python -c "import faiss; print('✅ OK')"
 ```
 
 **API Connection Issues**
+
 ```bash
 # Test API health
 curl http://localhost:5000/health
 ```
 
 **Query Executor Not Processing**
+
 ```bash
 # Check logs
 tail -f query_executor.log

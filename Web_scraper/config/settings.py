@@ -13,8 +13,8 @@ class Config:
     GROQ_MODEL: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 
     # Database Configuration
-    MONGO_URI: str = os.getenv("MONGO_URI", "mongodb+srv://yasirunipunbasnayake2_db_user:hFIS1XVxBmbaC5Ro@techtitans0.c5azljc.mongodb.net/")
-    DATABASE_NAME: str = os.getenv("DATABASE_NAME", "ecommerce_db")
+    MONGO_URI: str = os.getenv("MONGO_URI", "mongodb+srv://yasiru:5SRV9GAYvwUcQZMK@ecommerce.guntsuc.mongodb.net/")
+    DATABASE_NAME: str = os.getenv("DATABASE_NAME", "catalogue_db")
     
     # Scraping Configuration
     MAX_MARKDOWN_LENGTH: int = int(os.getenv("MAX_MARKDOWN_LENGTH", "50000"))

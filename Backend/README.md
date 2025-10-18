@@ -33,8 +33,9 @@ backend/
 ## 🔧 Environment Configuration
 
 Create a `.env` file:
+
 ```env
-MONGODB_URI=mongodb+srv://yasirunipunbasnayake2_db_user:hFIS1XVxBmbaC5Ro@techtitans0.c5azljc.mongodb.net/kitchen-inventory
+MONGODB_URI=mongodb+srv://yasiru:5SRV9GAYvwUcQZMK@ecommerce.guntsuc.mongodb.net/kitchen-inventory
 PORT=3001
 NODE_ENV=development
 ```
@@ -44,10 +45,13 @@ NODE_ENV=development
 ### Base URL: `http://localhost:3001/api`
 
 #### Health Check
+
 ```http
 GET /api/health
 ```
+
 **Response:**
+
 ```json
 {
   "status": "OK",
@@ -56,10 +60,13 @@ GET /api/health
 ```
 
 #### Get All Inventory Items
+
 ```http
 GET /api/inventory
 ```
+
 **Response:**
+
 ```json
 [
   {
@@ -77,6 +84,7 @@ GET /api/inventory
 ```
 
 #### Create New Inventory Item
+
 ```http
 POST /api/inventory
 Content-Type: application/json
@@ -84,13 +92,14 @@ Content-Type: application/json
 {
   "name": "Tomatoes",
   "quantity": 2.5,
-  "unit": "kg", 
+  "unit": "kg",
   "category": "Vegetables",
   "expiry": "2025-09-15"  // Optional
 }
 ```
 
 #### Update Item Quantity
+
 ```http
 PATCH /api/inventory/:id/quantity
 Content-Type: application/json
@@ -101,6 +110,7 @@ Content-Type: application/json
 ```
 
 #### Delete Item
+
 ```http
 DELETE /api/inventory/:id
 ```
@@ -108,6 +118,7 @@ DELETE /api/inventory/:id
 ## 🗄️ Database Schema
 
 ### InventoryItem Model
+
 ```javascript
 {
   name: {
@@ -180,29 +191,32 @@ Import this collection or create requests manually:
 ## 🛠️ Development
 
 ### Dependencies
+
 ```json
 {
-  "express": "^4.18.2",      // Web framework
-  "mongoose": "^8.0.0",      // MongoDB ODM
-  "cors": "^2.8.5",          // Cross-origin requests
-  "dotenv": "^16.3.1"        // Environment variables
+  "express": "^4.18.2", // Web framework
+  "mongoose": "^8.0.0", // MongoDB ODM
+  "cors": "^2.8.5", // Cross-origin requests
+  "dotenv": "^16.3.1" // Environment variables
 }
 ```
 
 ### Dev Dependencies
+
 ```json
 {
-  "nodemon": "^3.0.1"        // Auto-restart on changes
+  "nodemon": "^3.0.1" // Auto-restart on changes
 }
 ```
 
 ### Scripts
+
 ```bash
 # Start the server directly (recommended)
 node server-simple.js
 
 # Start with nodemon (auto-restart) - for development
-npm run dev     
+npm run dev
 
 # Note: npm start has issues with path-to-regexp, use direct node command
 ```
@@ -210,14 +224,18 @@ npm run dev
 ## 🔄 Database Operations
 
 ### MongoDB Connection
+
 The server automatically connects to MongoDB on startup:
+
 ```javascript
-mongoose.connect(MONGODB_URI)
-  .then(() => console.log('Connected to MongoDB'))
-  .catch(error => console.error('MongoDB connection error:', error));
+mongoose
+  .connect(MONGODB_URI)
+  .then(() => console.log("Connected to MongoDB"))
+  .catch((error) => console.error("MongoDB connection error:", error));
 ```
 
 ### Sample Data Operations
+
 ```javascript
 // Create sample data
 const sampleItems = [
@@ -226,15 +244,15 @@ const sampleItems = [
     quantity: 5,
     unit: "kg",
     category: "Grains",
-    expiry: new Date("2024-12-01")
+    expiry: new Date("2024-12-01"),
   },
   {
-    name: "Milk", 
+    name: "Milk",
     quantity: 2,
     unit: "liters",
     category: "Dairy",
-    expiry: new Date("2025-09-05")
-  }
+    expiry: new Date("2025-09-05"),
+  },
 ];
 ```
 
@@ -247,6 +265,7 @@ The API includes comprehensive error handling:
 - **500 Internal Server Error**: Database or server errors
 
 Example error response:
+
 ```json
 {
   "error": "Item not found"
@@ -263,13 +282,17 @@ Example error response:
 ## 📊 Monitoring
 
 ### Health Check
+
 The `/api/health` endpoint provides:
+
 - Server status
 - Database connection status
 - API version information
 
 ### Logs
+
 Server logs include:
+
 - MongoDB connection status
 - API request information
 - Error details for debugging
@@ -277,6 +300,7 @@ Server logs include:
 ## 🚀 Production Deployment
 
 ### Environment Variables
+
 ```env
 MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/kitchen-inventory
 PORT=8080
@@ -284,12 +308,14 @@ NODE_ENV=production
 ```
 
 ### Recommended Hosting
+
 - **Railway** (recommended)
 - **Render**
 - **Heroku**
 - **DigitalOcean App Platform**
 
 ### Database Hosting
+
 - **MongoDB Atlas** (recommended)
 - **DigitalOcean Managed Databases**
 
@@ -298,6 +324,7 @@ NODE_ENV=production
 Currently using `server-simple.js` for simplicity. To switch to the full-featured server:
 
 1. Update `package.json` scripts:
+
 ```json
 {
   "scripts": {
@@ -316,15 +343,18 @@ Currently using `server-simple.js` for simplicity. To switch to the full-feature
 ## 📈 Performance Optimization
 
 ### Database Indexes
+
 Add indexes for better query performance:
+
 ```javascript
 // In MongoDB shell
-db.inventoryitems.createIndex({ "category": 1 })
-db.inventoryitems.createIndex({ "expiry": 1 })
-db.inventoryitems.createIndex({ "quantity": 1 })
+db.inventoryitems.createIndex({ category: 1 });
+db.inventoryitems.createIndex({ expiry: 1 });
+db.inventoryitems.createIndex({ quantity: 1 });
 ```
 
 ### Caching
+
 Consider adding Redis for caching frequently accessed data.
 
 ---
