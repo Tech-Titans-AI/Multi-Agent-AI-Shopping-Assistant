@@ -5,6 +5,7 @@ Runs on port 3004 (pairs nicely with a frontend/proxy on 8080)
 """
 
 import os
+from dotenv import load_dotenv
 import sys
 import json
 import time
@@ -26,6 +27,9 @@ if str(LANGRAPH_DIR) not in sys.path:
     sys.path.insert(0, str(LANGRAPH_DIR))
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+
+# Load environment variables from .env early so Config picks them up
+load_dotenv()
 
 # --------------------------
 # Logging
