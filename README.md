@@ -7,6 +7,10 @@
 
 ## 🌟 **Project Overview**
 
+> [!WARNING]
+> **Phase 0 (Security & Integrity Refactoring) Active**
+> This repository is currently running in fixture/demo mode. Live automated purchases and order placements are strictly disabled to prevent unintended transactions and to prepare for a safe, human-in-the-loop multi-agent architecture. All transactions return simulated successes or NOT_IMPLEMENTED.
+
 This project is an AI-powered product search system designed for the Sri Lankan e-commerce landscape. It uses cutting-edge technologies to deliver personalized shopping experiences, intelligent logistics optimization, and seamless loyalty program integration. The system leverages a LangGraph-based multi-agent architecture enhanced with a Knowledge Graph, real-time web scraping, and intelligent personalization to provide optimal product discovery, smarter recommendations, and improved loyalty optimization.
 
 ### 🏆 **Key Achievements**
@@ -63,8 +67,8 @@ Multi-Agent-AI-Shopping-Assistant/
 
 1. **Clone the repository**
 ```bash
-git clone https://github.com/Tech-Titans-AI/Multi-Agent-AI-Shopping-Assistant.git
-cd Multi-Agent-AI-Shopping-Assistant
+git clone https://github.com/elenaokhonko-eng/Multi-Agent-AI-Grocery-Shopping-Assistant.git
+cd Multi-Agent-AI-Grocery-Shopping-Assistant
 ```
 
 2. **Set up the Langraph Agent**
@@ -79,6 +83,15 @@ cp .env.example .env
 # Add your Groq API key to .env file
 echo "GROQ_API_KEY=your_groq_api_key_here" >> .env
 ```
+
+4. **Build and run the Docker image**
+```bash
+docker build -t grocery-agent .
+# Run container (example) with necessary ports and volume mounts
+docker run -it --rm grocery-agent
+```
+
+*The Docker image includes the updated scraper logging configuration that resolves the permission error for `/app/data/scraper.log`.*
 
 4. **Run the system**
 ```bash

@@ -37,7 +37,8 @@ def check_mongodb():
     print("→ Checking MongoDB connection...")
     try:
         import pymongo
-        client = pymongo.MongoClient("mongodb+srv://yasirunipunbasnayake2_db_user:hFIS1XVxBmbaC5Ro@techtitans0.c5azljc.mongodb.net/", serverSelectionTimeoutMS=5000)
+        mongo_uri = os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017/")
+        client = pymongo.MongoClient(mongo_uri, serverSelectionTimeoutMS=5000)
         client.server_info()  # Force connection
         print("  ✓ MongoDB is accessible")
         client.close()

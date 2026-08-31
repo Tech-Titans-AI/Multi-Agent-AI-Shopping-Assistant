@@ -1,41 +1,66 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
+const Order = require('../models/Order');
 
 const router = express.Router();
 
-// Store configurations
+// Singapore Store configurations
 const STORE_CONFIGS = {
-  onlinekade: {
-    name: 'OnlineKade',
-    api_url: 'https://onlinekade.lk/api',
-    delivery_time: '24-48 hours',
-    min_order: 500
+  littlefarms: {
+    name: 'Little Farms',
+    api_url: 'https://littlefarms.com/api',
+    delivery_time: '12 hours',
+    min_order: 50,
+    delivery_fee: 12.0,
+    free_shipping_threshold: 100
   },
-  kapruka: {
-    name: 'Kapruka',
-    api_url: 'https://www.kapruka.com/api',
-    delivery_time: '12-24 hours',
-    min_order: 1000
+  fairprice: {
+    name: 'FairPrice',
+    api_url: 'https://www.fairprice.com.sg/api',
+    delivery_time: '24 hours',
+    min_order: 20,
+    delivery_fee: 7.0,
+    free_shipping_threshold: 100
   },
-  glowmark: {
-    name: 'Glowmark',
-    api_url: 'https://glomark.lk/api',
-    delivery_time: '6-12 hours',
-    min_order: 750
+  shengsiong: {
+    name: 'Sheng Siong',
+    api_url: 'https://shengsiong.com.sg/api',
+    delivery_time: '24 hours',
+    min_order: 20,
+    delivery_fee: 6.0,
+    free_shipping_threshold: 100
+  },
+  coldstorage: {
+    name: 'Cold Storage',
+    api_url: 'https://coldstorage.com.sg/api',
+    delivery_time: '18 hours',
+    min_order: 30,
+    delivery_fee: 8.0,
+    free_shipping_threshold: 100
+  },
+  lazada: {
+    name: 'RedMart',
+    api_url: 'https://www.lazada.sg/api',
+    delivery_time: '24 hours',
+    min_order: 20,
+    delivery_fee: 6.99,
+    free_shipping_threshold: 100
   }
 };
 
-// Validation middleware for orders
+// Validation middleware for orders including secure credit card check
 const validateOrder = [
   body('userId').trim().notEmpty().withMessage('User ID is required'),
-  body('items').isArray({ min: 1 }).withMessage('Items array is required and must contain at least one item'),
-  body('items.*.productId').trim().notEmpty().withMessage('Product ID is required for each item'),
-  body('items.*.title').trim().notEmpty().withMessage('Product title is required for each item'),
-  body('items.*.price').isFloat({ min: 0 }).withMessage('Product price must be a positive number'),
-  body('items.*.quantity').isInt({ min: 1 }).withMessage('Product quantity must be a positive integer'),
+  body('items').isArray({ min: 1 }).withMessage('Items array must contain at least one item'),
+  body('items.*.productId').trim().notEmpty().withMessage('Product ID is required'),
+  body('items.*.title').trim().notEmpty().withMessage('Product title is required'),
+  body('items.*.price').isFloat({ min: 0 }).withMessage('Price must be a positive number'),
+  body('items.*.quantity').isInt({ min: 1 }).withMessage('Quantity must be a positive integer'),
+  
+  // [PHASE 0]: Removed raw card validation fields to prevent capturing sensitive data
 ];
 
-// POST /api/orders/:store - Place an order with a specific store
+// POST /api/orders/:store - Place an order with a specific Singapore store
 router.post('/:store', validateOrder, async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -59,82 +84,10 @@ router.post('/:store', validateOrder, async (req, res) => {
       });
     }
 
-    // Calculate order total
-    const orderTotal = items.reduce((total, item) => total + (item.price * item.quantity), 0);
-
-    // Check minimum order requirement
-    if (orderTotal < storeConfig.min_order) {
-      return res.status(400).json({
-        success: false,
-        message: `Minimum order for ${storeConfig.name} is LKR ${storeConfig.min_order}. Current total: LKR ${orderTotal}`
-      });
-    }
-
-    // Generate order ID
-    const orderId = `${store.toUpperCase()}-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
-
-    // Create order object
-    const order = {
-      orderId,
-      userId,
-      store: storeConfig.name,
-      items: items.map(item => ({
-        productId: item.productId,
-        title: item.title,
-        price: item.price,
-        quantity: item.quantity,
-        subtotal: item.price * item.quantity,
-        source_url: item.source_url || '',
-        collection: item.collection || store
-      })),
-      orderTotal,
-      estimatedDelivery: storeConfig.delivery_time,
-      status: 'confirmed',
-      createdAt: new Date(),
-      paymentMethod: 'cash_on_delivery' // Default payment method
-    };
-
-    // Log the order (in a real app, this would be saved to database)
-    console.log(`📦 Order placed with ${storeConfig.name}:`, {
-      orderId: order.orderId,
-      userId: order.userId,
-      itemCount: order.items.length,
-      total: order.orderTotal,
-      store: store
-    });
-
-    // Simulate API call to store (in a real app, this would call the actual store API)
-    // For now, we'll just simulate success
-    const simulateStoreResponse = () => {
-      return new Promise((resolve) => {
-        setTimeout(() => {
-          resolve({
-            success: true,
-            storeOrderId: `${store.toUpperCase()}-STORE-${Math.random().toString(36).substr(2, 8)}`,
-            estimatedDelivery: storeConfig.delivery_time,
-            trackingNumber: `TRK-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`
-          });
-        }, 1000); // Simulate 1 second API call
-      });
-    };
-
-    const storeResponse = await simulateStoreResponse();
-
-    // Return success response
-    res.status(201).json({
-      success: true,
-      message: `Order successfully placed with ${storeConfig.name}`,
-      order: {
-        ...order,
-        storeOrderId: storeResponse.storeOrderId,
-        trackingNumber: storeResponse.trackingNumber,
-        estimatedDelivery: storeResponse.estimatedDelivery
-      },
-      store: {
-        name: storeConfig.name,
-        delivery_time: storeConfig.delivery_time,
-        min_order: storeConfig.min_order
-      }
+    // [PHASE 0]: Refuse to execute simulated purchase
+    return res.status(501).json({
+      success: false,
+      message: 'DEMO_ONLY: Live checkout via Node is disabled. Application is in fixture mode.'
     });
 
   } catch (error) {
@@ -160,7 +113,6 @@ router.get('/:store/status/:orderId', async (req, res) => {
       });
     }
 
-    // Simulate order status check
     const statusOptions = ['confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered'];
     const randomStatus = statusOptions[Math.floor(Math.random() * statusOptions.length)];
 
@@ -190,7 +142,9 @@ router.get('/stores', (req, res) => {
       id: key,
       name: config.name,
       delivery_time: config.delivery_time,
-      min_order: config.min_order
+      min_order: config.min_order,
+      delivery_fee: config.delivery_fee,
+      free_shipping_threshold: config.free_shipping_threshold
     }));
 
     res.json({
@@ -204,6 +158,67 @@ router.get('/stores', (req, res) => {
       message: 'Failed to fetch stores',
       error: error.message 
     });
+  }
+});
+
+// GET /api/orders/:store/user/:userId - Get all orders for a user from a store
+router.get('/:store/user/:userId', async (req, res) => {
+  try {
+    const { store, userId } = req.params;
+    
+    const storeConfig = STORE_CONFIGS[store.toLowerCase()];
+    if (!storeConfig) {
+      return res.status(400).json({ success: false, message: `Unsupported store: ${store}` });
+    }
+
+    const orders = await Order.find({ userId, store: storeConfig.name }).sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      store: storeConfig.name,
+      data: orders
+    });
+  } catch (error) {
+    console.error('Error fetching user orders:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch orders', error: error.message });
+  }
+});
+
+// PUT /api/orders/:store/:orderId/cancel - Cancel an order
+router.put('/:store/:orderId/cancel', async (req, res) => {
+  try {
+    const { store, orderId } = req.params;
+
+    const storeConfig = STORE_CONFIGS[store.toLowerCase()];
+    if (!storeConfig) {
+      return res.status(400).json({ success: false, message: `Unsupported store: ${store}` });
+    }
+
+    const order = await Order.findOne({ orderId, store: storeConfig.name });
+    
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    if (order.status === 'cancelled') {
+      return res.status(400).json({ success: false, message: 'Order is already cancelled' });
+    }
+
+    if (order.status !== 'pending' && order.status !== 'in_transit') {
+      return res.status(400).json({ success: false, message: 'Only pending or in_transit orders can be cancelled' });
+    }
+
+    order.status = 'cancelled';
+    await order.save();
+
+    res.json({
+      success: true,
+      message: 'Order cancelled successfully',
+      order
+    });
+  } catch (error) {
+    console.error('Error cancelling order:', error);
+    res.status(500).json({ success: false, message: 'Failed to cancel order', error: error.message });
   }
 });
 

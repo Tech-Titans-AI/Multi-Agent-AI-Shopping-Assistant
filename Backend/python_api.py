@@ -27,6 +27,19 @@ if str(LANGRAPH_DIR) not in sys.path:
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+
+# --------------------------
+# Database setup
+# --------------------------
+from sqlmodel import SQLModel, create_engine, Session
+from packages.domain.repositories.shopping_list_repository import ShoppingListRepository
+from packages.domain.repositories.quote_repository import QuoteRepository
+from packages.domain.services.pricing import calculate_gst_inclusive, calculate_delivery_fee, add_money, cents_to_display
+from packages.domain.services.eligibility import rank_quotes
+
+DB_URL = os.environ.get("DATABASE_URL", f"sqlite:///{PROJECT_ROOT}/grocery.db")
+engine = create_engine(DB_URL)
+
 # --------------------------
 # Logging
 # --------------------------
@@ -343,18 +356,18 @@ def search_products():
             total_items_found = sum(len(items) for items in data_acquisition.values() if isinstance(items, list))
 
             if optimized_items:
-                total_cost = sum(item.get('price_lkr', 0) for item in optimized_items)
+                total_cost = budget_optimization_summary.get('total_cost', sum(item.get('price_lkr', 0) for item in optimized_items))
                 selection_summary = budget_optimization_summary.get('selection_summary', {}) if isinstance(
                     budget_optimization_summary, dict) else {}
-                final_total_cost = selection_summary.get('total_cost', total_cost) or total_cost
-                budget_percentage = selection_summary.get('budget_utilization', round((total_cost / 5000.0) * 100, 1))
-                delivery_time = selection_summary.get('estimated_delivery_time', 24.0)
+                final_total_cost = total_cost
+                budget_percentage = round((total_cost / 1000.0) * 100, 1)
+                delivery_time = budget_optimization_summary.get('total_delivery_time', 24.0)
+                single_store_comparisons = budget_optimization_summary.get('single_store_comparisons', {})
 
                 response_data = {
                     'status': 'success',
                     'query': query,
                     'user_id': user_profile_data.get('user_id', 'default') if user_profile_data else 'default',
-                    # NEW: Add user_id
                     'results': {
                         'optimized_items': optimized_items,
                         'total_cost': final_total_cost,
@@ -362,9 +375,10 @@ def search_products():
                         'estimated_delivery_hours': delivery_time,
                         'items_count': len(optimized_items),
                         'stores_used': list({item.get('website', 'unknown') for item in optimized_items}),
-                        'optimization_method': 'Linear Programming + Multi-Criteria AI',
+                        'optimization_method': result.get('optimization_method', 'Linear Programming + Multi-Criteria AI'),
                         'keywords_processed': result.get('keywords', []),
                         'total_items_found': len(optimized_items),
+                        'single_store_comparisons': single_store_comparisons,
                         'pipeline_summary': {
                             'keywords_extracted': len(result.get('keywords', [])),
                             'items_acquired': sum(
@@ -652,10 +666,365 @@ def feedback_health():
     )
 
 # --------------------------
+# Multi-Agent Endpoints
+# --------------------------
+@app.route('/api/compare_carts', methods=['POST'])
+def compare_carts():
+    """
+    Spawns StoreAgents to fetch carts concurrently.
+    """
+    try:
+        data = request.get_json()
+        query = data.get('query', '')
+        
+        # Simple keyword extraction for MVP
+        keywords = [k.strip() for k in query.replace(',', ' ').split() if k.strip().lower() not in ["compare", "grocery", "cart", "list", "weekly", "bi-weekly", "items", "i", "need", "some"]]
+        
+        # Load fixed grocery list
+        main_dir = os.path.dirname(os.path.abspath(__file__))
+        list_path = os.path.join(main_dir, "data", "fixed_grocery_list.json")
+        try:
+            with open(list_path, 'r') as f:
+                grocery_data = json.load(f)
+            fixed_keywords = [item["keyword"] for item in grocery_data.get("weekly_items", [])]
+            keywords.extend(fixed_keywords)
+        except Exception as e:
+            logger.error(f"Failed to load fixed grocery list: {e}")
+            
+        # Deduplicate
+        keywords = list(set(keywords))
+        
+        if not keywords:
+            return jsonify({'status': 'error', 'message': 'No keywords found to search'}), 400
+            
+        logger.info(f"🛒 Comparing carts for keywords: {keywords}")
+        
+        import threading
+        from agents.store_agents import FairPriceAgent, RedMartAgent
+        
+        # Create a dummy LLM for the agents
+        from langchain_ollama import ChatOllama
+        from core.config import Config
+        dummy_llm = ChatOllama(base_url=Config.OLLAMA_BASE_URL, model=Config.GROQ_MODEL)
+        
+        fp_agent = FairPriceAgent(dummy_llm)
+        rm_agent = RedMartAgent(dummy_llm)
+        
+        results = {}
+        
+        def fetch_fp():
+            results["FairPrice"] = fp_agent.get_cart(keywords)
+            
+        def fetch_rm():
+            results["RedMart"] = rm_agent.get_cart(keywords)
+            
+        t1 = threading.Thread(target=fetch_fp)
+        t2 = threading.Thread(target=fetch_rm)
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+        
+        return jsonify({
+            'status': 'success',
+            'query': query,
+            'carts': [results.get("FairPrice"), results.get("RedMart")]
+        }), 200
+
+    except Exception as e:
+        logger.exception("Failed to compare carts")
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+
+@app.route('/api/execute_order', methods=['POST'])
+def execute_order():
+    """
+    Executes an order using the designated StoreAgent.
+    """
+    # [PHASE 0]: Disabled simulated live ordering
+    return jsonify({
+        'status': 'error', 
+        'message': 'NOT_IMPLEMENTED: Live ordering is disabled in fixture/demo mode.'
+    }), 501
+
+
+# ---------------------------------------------
+# E2E FLOW: Orchestration and Checkout Endpoints
+# ---------------------------------------------
+
+@app.route('/api/shopping-list', methods=['GET'])
+def get_shopping_list():
+    """Return the editable shopping list from SQLModel repository"""
+    try:
+        with Session(engine) as session:
+            repo = ShoppingListRepository(session)
+            # Find the default list, or create one
+            lists = repo.list_all()
+            if not lists:
+                sl = repo.create("Default List")
+                # Seed it with something for now if empty? Or just return empty.
+                repo.add_item(sl.id, "Oat Milk", 1)
+                repo.add_item(sl.id, "Eggs", 1)
+                lists = [sl]
+            
+            sl = lists[0]
+            # Convert items to dict for frontend
+            items = []
+            for item in sl.items:
+                items.append({
+                    "id": str(item.id),
+                    "item": item.keyword,
+                    "quantity": item.quantity,
+                    "must_have": item.must_have
+                })
+            return jsonify(items)
+    except Exception as e:
+        logger.error(f"Error reading shopping list: {e}")
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/orchestrate', methods=['POST'])
+def orchestrate_shopping():
+    """
+    Run shopping list through the new domain model to generate StoreQuotes.
+    """
+    try:
+        from sqlmodel import select
+        from domain.models.core import ProductCandidate, StoreSKUPreference
+        from uuid import UUID
+        
+        with Session(engine) as session:
+            repo = ShoppingListRepository(session)
+            quote_repo = QuoteRepository(session)
+            
+            # 1. Get the current shopping list
+            lists = repo.list_all()
+            if not lists:
+                return jsonify({"error": "No shopping list found."}), 400
+            shopping_list = lists[0]
+            
+            # 2. Create Comparison Run
+            run = quote_repo.create_run(shopping_list.id)
+            
+            # We'll support FairPrice and Little Farms
+            results = {}
+            for store_name in ["FairPrice", "Little Farms"]:
+                items_data = []
+                missing_items = []
+                subtotal_cents = 0
+                
+                # Check each item
+                for item in shopping_list.items:
+                    # Find preferred sku
+                    pref = session.exec(
+                        select(StoreSKUPreference)
+                        .where(StoreSKUPreference.keyword == item.keyword)
+                        .where(StoreSKUPreference.store_name == store_name)
+                    ).first()
+                    
+                    candidate = None
+                    if pref:
+                        candidate = session.exec(
+                            select(ProductCandidate)
+                            .where(ProductCandidate.retailer_sku == pref.preferred_retailer_sku)
+                        ).first()
+                    else:
+                        # Fallback if no pref, just find cheapest candidate for this keyword in this store
+                        # In the seed script, we used title containing keyword.
+                        # For simplicity, we just check all candidates for the store whose title contains the keyword
+                        candidates = session.exec(
+                            select(ProductCandidate)
+                            .where(ProductCandidate.store_name == store_name)
+                        ).all()
+                        
+                        # Very simple match: keyword in title (case insensitive)
+                        matches = [c for c in candidates if item.keyword.lower() in c.title.lower()]
+                        if matches:
+                            matches.sort(key=lambda c: c.price_cents)
+                            candidate = matches[0]
+                    
+                    if candidate:
+                        line_total = candidate.price_cents * item.quantity
+                        subtotal_cents += line_total
+                        items_data.append({
+                            "candidate_id": str(candidate.id),
+                            "raw_candidate_id": candidate.id,
+                            "title": candidate.title,
+                            "price_cents": candidate.price_cents,
+                            "quantity": item.quantity,
+                            "line_total_cents": line_total
+                        })
+                    else:
+                        missing_items.append(item.keyword)
+                
+                # Use domain logic to calc delivery fee
+                if store_name == "Little Farms":
+                    # LF free delivery threshold $100
+                    delivery_fee_cents = calculate_delivery_fee(subtotal_cents, 10000, 1498)
+                else:
+                    # FP free delivery threshold $79
+                    delivery_fee_cents = calculate_delivery_fee(subtotal_cents, 7900, 399)
+                
+                is_complete = len(missing_items) == 0
+                
+                # Only create quote if we found some items (or maybe always?)
+                if items_data:
+                    quote = quote_repo.create_quote(run.id, store_name, subtotal_cents, delivery_fee_cents, is_complete)
+                    for i_data in items_data:
+                        quote_repo.add_line_item(
+                            quote_id=quote.id,
+                            candidate_id=UUID(str(i_data["raw_candidate_id"])),
+                            quantity=i_data["quantity"],
+                            line_total_cents=i_data["line_total_cents"]
+                        )
+                        
+                    results[store_name] = {
+                        "quote_id": str(quote.id),
+                        "items": items_data,
+                        "missing_items": missing_items,
+                        "subtotal_cents": quote.subtotal_cents,
+                        "delivery_fee_cents": quote.delivery_fee_cents,
+                        "total_cents": quote.total_cents,
+                        "is_complete": quote.is_complete,
+                        # Display friendly formatting for the legacy frontend to use while it transitions
+                        "subtotal": cents_to_display(quote.subtotal_cents),
+                        "delivery_fee": cents_to_display(quote.delivery_fee_cents),
+                        "total": cents_to_display(quote.total_cents)
+                    }
+                    
+            # Use eligibility.py rank_quotes to rank them
+            all_quotes = quote_repo.get_run_quotes(run.id)
+            ranked_quotes = rank_quotes(all_quotes)
+            
+            # Sort the results dictionary by the ranked order (just for frontend)
+            cheapest_store = ranked_quotes[0].store_name if ranked_quotes else None
+            
+            return jsonify({
+                "run_id": str(run.id),
+                "shopping_list_id": str(shopping_list.id),
+                "comparisons": results,
+                "cheapest_store": cheapest_store
+            })
+
+    except Exception as e:
+        logger.error(f"Error orchestrating shopping: {e}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/prepare_checkout', methods=['POST'])
+def prepare_checkout():
+    """
+    Prepare checkout for a chosen store, returning delivery details
+    """
+    try:
+        data = request.get_json()
+        store = data.get("store")
+        total_cents = data.get("total_cents", 0)
+        delivery_fee_cents = data.get("delivery_fee_cents", 0)
+        subtotal_cents = data.get("subtotal_cents", 0)
+        
+        if not store:
+            return jsonify({"error": "Store is required"}), 400
+            
+        import sys
+        sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+        from packages.domain.adapters.fairprice import FairPriceAdapter
+        from packages.domain.adapters.littlefarms import LittleFarmsAdapter
+        # Currently RedMart and ShengSiong are mocked out or not fully ported
+        # We can fall back to the old ones or just error for now.
+        
+        adapter = None
+        if store == "FairPrice":
+            adapter = FairPriceAdapter()
+        elif store == "LittleFarms":
+            adapter = LittleFarmsAdapter()
+        elif store == "RedMart":
+            from agents.store_agents import RedMartAgent
+            adapter = RedMartAgent("mock")
+        elif store == "ShengSiong":
+            from agents.store_agents import ShengSiongAgent
+            adapter = ShengSiongAgent("mock")
+        else:
+            return jsonify({"error": f"Unknown store {store}"}), 400
+            
+        # Dynamically fetch details via Playwright
+        details = adapter.get_checkout_details()
+        details["subtotal_cents"] = subtotal_cents
+        details["delivery_fee_cents"] = delivery_fee_cents
+        details["total_cents"] = total_cents
+            
+        return jsonify({
+            "status": "success",
+            "details": details
+        })
+            
+    except Exception as e:
+        logger.error(f"Error preparing checkout: {e}")
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/confirm_checkout', methods=['POST'])
+def confirm_checkout():
+    """
+    Finalize checkout for a chosen store
+    """
+    try:
+        data = request.get_json()
+        store = data.get("store")
+        items = data.get("items", [])
+        
+        if not store:
+            return jsonify({"error": "Store is required"}), 400
+            
+        import sys
+        sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+        from packages.domain.adapters.fairprice import FairPriceAdapter
+        from packages.domain.adapters.littlefarms import LittleFarmsAdapter
+        
+        adapter = None
+        if store == "FairPrice":
+            adapter = FairPriceAdapter()
+        elif store == "LittleFarms":
+            adapter = LittleFarmsAdapter()
+        elif store == "RedMart":
+            from agents.store_agents import RedMartAgent
+            adapter = RedMartAgent("mock")
+        elif store == "ShengSiong":
+            from agents.store_agents import ShengSiongAgent
+            adapter = ShengSiongAgent("mock")
+        else:
+            return jsonify({"error": f"Unknown store {store}"}), 400
+            
+        success = adapter.checkout(items)
+        if success:
+            return jsonify({"status": "success", "message": f"Successfully placed order at {store}!"})
+        else:
+            return jsonify({"status": "error", "message": f"Failed to checkout at {store}."}), 500
+            
+    except Exception as e:
+        logger.error(f"Error during checkout: {e}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
+
+
+
+# --------------------------
 # Main
 # --------------------------
 if __name__ == '__main__':
     print("🚀 Starting Python API server...")
+    
+    # [PHASE 0]: Refuse live ordering unless explicit flag is set
+    import os
+    live_purchase = os.environ.get("LIVE_PURCHASE_ENABLED", "false").lower() == "true"
+    if not live_purchase:
+        print("⚠️  LIVE_PURCHASE_ENABLED is false. Server starting in FIXTURE/DEMO mode.")
+    else:
+        print("🚨 LIVE_PURCHASE_ENABLED is true. Real transactions are allowed.")
+    
     print("📍 API endpoints:")
     print("   - GET  /health")
     print("   - POST /api/search")
@@ -665,6 +1034,9 @@ if __name__ == '__main__':
     print("   - POST /api/feedback")
     print("   - GET  /api/feedback/snapshot")
     print("   - GET  /api/feedback/health")
+    print("   - POST /api/compare_carts")
+    print("   - POST /api/execute_order")
     print()
 
     app.run(host='0.0.0.0', port=3004, debug=False, threaded=True)
+

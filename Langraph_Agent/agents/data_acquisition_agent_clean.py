@@ -5,8 +5,9 @@ import json
 import os
 import re
 from typing import List, Dict, Any
+from core.config import Config
 from langchain_core.tools import tool
-from langchain_groq import ChatGroq
+from langchain_ollama import ChatOllama
 from agents.knowledge_graph_agent import KnowledgeGraphAgent
 
 # MongoDB with simple text search (no PyTorch dependencies)
@@ -46,7 +47,8 @@ class MongoDBTextSearcher:
         """Initialize MongoDB connection"""
         try:
             print("[MONGODB] Connecting to MongoDB...")
-            self.client = MongoClient("mongodb+srv://yasirunipunbasnayake2_db_user:hFIS1XVxBmbaC5Ro@techtitans0.c5azljc.mongodb.net/", serverSelectionTimeoutMS=5000)
+            mongo_uri = os.getenv("MONGODB_URI", "mongodb://127.0.0.1:27017/")
+            self.client = MongoClient(mongo_uri, serverSelectionTimeoutMS=5000)
             # Test connection
             self.client.server_info()
             self.db = self.client["ecommerce_db"]
@@ -363,11 +365,11 @@ class DataAcquisitionAgent:
 
 # Test the agent if run directly
 if __name__ == "__main__":
-    from langchain_groq import ChatGroq
+    from langchain_ollama import ChatOllama
     
     # Test configuration
     os.environ["GROQ_API_KEY"] = "your-api-key-here"  # Replace with actual key
-    llm = ChatGroq(model="llama-3.1-8b-instant", temperature=0)
+    llm = ChatOllama(base_url=Config.OLLAMA_BASE_URL, model="llama-3.1-8b-instant", temperature=0)
     
     # Create and test agent
     agent = DataAcquisitionAgent(llm)

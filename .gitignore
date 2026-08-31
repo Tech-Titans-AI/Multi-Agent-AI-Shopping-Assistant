@@ -10,6 +10,9 @@
 *.pem
 secrets/
 config/secrets/
+auth_sessions/
+*_auth.json
+*_debug.html
 
 # Dependency directories
 Frontend/node_modules/
@@ -42,6 +45,7 @@ MANIFEST
 
 # Virtual environments
 .venv
+uv.lock
 env/
 venv/
 ENV/
@@ -105,16 +109,22 @@ htmlcov/
 rag/index/
 rag/corpus/
 
-# Model files
+# Machine Learning Large Binary Models (Root level only)
 *.model
 *.bin
-models/
-
-# Data files (keep structure but exclude content)
-**/data/**
-!**/data/.gitkeep
-!**/data/examples/
+/ml_models/
 
 # MongoDB dumps
 *.dump
 dumps/
+
+# [PHASE 0]: Browser isolation, screenshots, receipts, and traces
+Backend/playwright_data/
+playwright-traces/
+test-results/
+screenshots/
+receipts/
+*.png
+*.jpeg
+*.pdf
+*receipt*.json

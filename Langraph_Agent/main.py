@@ -8,9 +8,9 @@ from typing import Dict, Any
 from core.config import Config
 os.environ["GROQ_API_KEY"] = Config.GROQ_API_KEY
 os.environ["LANGSMITH_API_KEY"] = Config.LANGSMITH_API_KEY
-from langchain_groq import ChatGroq
+from langchain_ollama import ChatOllama
 from langgraph.graph import StateGraph, START, END
-from langchain_groq import ChatGroq
+from langchain_ollama import ChatOllama
 
 # Import custom agents and state
 from core.state import ApplicationState
@@ -33,7 +33,7 @@ class ProductSearchOrchestrator:
     
     def __init__(self, user_profile=None):
         """Initialize the orchestrator with LLM and agents"""
-        self.llm = ChatGroq(
+        self.llm = ChatOllama(base_url=Config.OLLAMA_BASE_URL, 
             model=Config.GROQ_MODEL,
             temperature=Config.GROQ_TEMPERATURE,
             model_kwargs={"response_format": {"type": "json_object"}}
@@ -44,9 +44,8 @@ class ProductSearchOrchestrator:
         self.profile_manager = UserProfileManager()
         
                 # Initialize LLM
-        self.llm = ChatGroq(
-            api_key=Config.GROQ_API_KEY,
-            model_name=Config.GROQ_MODEL,
+        self.llm = ChatOllama(base_url=Config.OLLAMA_BASE_URL, 
+            model=Config.GROQ_MODEL,
             temperature=0.1
         )
         
@@ -105,7 +104,32 @@ class ProductSearchOrchestrator:
             else:
                 user_input = str(last_msg)
         
-        keywords = self.keyword_agent.extract_keywords(user_input)
+        # Load from editable shopping list
+        import json
+        try:
+            main_dir = os.path.dirname(os.path.abspath(__file__))
+            list_path = os.path.join(main_dir, "data", "shopping_list.json")
+            with open(list_path, 'r') as f:
+                grocery_data = json.load(f)
+            
+            # Allow the shopping list to either be a list of dicts with 'item' or list of strings
+            keywords = []
+            for item in grocery_data:
+                if isinstance(item, dict) and "item" in item:
+                    keywords.append(item["item"])
+                elif isinstance(item, str):
+                    keywords.append(item)
+            
+            print(f"[NODE] Loaded {len(keywords)} items from editable shopping list.")
+            
+            # If the user still provided specific query terms, we can optionally append them
+            if user_input and not any(k in user_input.lower() for k in ["grocery", "cart", "list", "weekly"]):
+                extra_keywords = self.keyword_agent.extract_keywords(user_input)
+                keywords.extend(extra_keywords)
+                
+        except Exception as e:
+            print(f"[NODE] Failed to load editable shopping list, using agent: {e}")
+            keywords = self.keyword_agent.extract_keywords(user_input)
         
         # Print step details
         print(f"\n🔍 STEP 1: KEYWORD EXTRACTION")
@@ -486,9 +510,17 @@ class ProductSearchOrchestrator:
             print(f"   Budget Used: {(optimization_result.get('total_cost', 0) / constraints.max_budget * 100):.1f}%")
             print(f"   Estimated Delivery: {optimization_result.get('total_delivery_time', 0):.1f} hours")
             
+            # Put the single store comparisons and summary together in budget_optimization_summary
+            budget_summary_data = {
+                "selection_summary": optimization_summary,
+                "single_store_comparisons": optimization_result.get("single_store_comparisons", {}),
+                "total_cost": optimization_result.get("total_cost", 0),
+                "total_delivery_time": optimization_result.get("total_delivery_time", 0)
+            }
+            
             return {
                 "budget_optimized_data": budget_optimized_data,
-                "budget_optimization_summary": optimization_summary,
+                "budget_optimization_summary": budget_summary_data,
                 "processing_stage": "budget_optimization_complete"
             }
             
